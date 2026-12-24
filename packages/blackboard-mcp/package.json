@@ -14,13 +14,16 @@
     "prepublishOnly": "npm run build && npm test",
     "start": "node dist/index.js",
     "test": "node test/test_workflow.mjs && node test/test_live_witness.mjs",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "demo:build": "node web/build.mjs",
+    "demo:check": "node web/build.mjs && node web/check.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.11.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {
+    "esbuild": "^0.24.2",
     "typescript": "^5.5.0",
     "@types/node": "^22.0.0"
   },

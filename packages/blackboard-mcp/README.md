@@ -46,6 +46,7 @@ The table measures witnesses, stale facts and at-risk conclusions. Values that f
 
 Both misses were facts from web pages. Each time, the agent witnessed a local note that pointed to the page, not the page itself. The refusal described above fixes that. It came after scoring, so the table doesn't include it. Caveats: one model, small numbers, and the scenario author was also a model, working from our brief. When an agent can re-read the files itself, it gets the same score either way. The difference shows when answers come from memory, which is the reason to have memory in the first place.
 
+- **Try it live:** [yugesh1111.github.io/irys-live-witness](https://yugesh1111.github.io/irys-live-witness/). Change a contract in your browser and open the file again; the page runs this package's own code, bundled for the browser ([`web/`](web/)).
 - Videos: [a contract deadline that moves](https://youtu.be/0P2tJ4NoZ74) (2.5 minutes, start here), [a shop's config that changes](https://youtu.be/6o8AY8h6Hyo) (3 minutes), and a [6-minute walkthrough](https://youtu.be/z7rsY5fJR5Q) of how it works and how it was tested.
 - Design: [LIVE_WITNESS.md](LIVE_WITNESS.md)
 - Method, all three rounds and raw answers: [eval/silent_drift](https://github.com/yugesh1111/irys-live-witness/tree/live-witness/packages/blackboard-mcp/eval/silent_drift)
