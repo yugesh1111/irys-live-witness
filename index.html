@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Witness: live demo</title>
+<meta name="description" content="Change a contract and watch a saved deadline work itself out again. The real Live Witness engine, running in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">Live Witness · IRYS Prove &amp; Build, Track 2 · live demo</p>
+    <h1>The contract changed. Does the file know?</h1>
+    <p class="lede">An AI agent read a contract and saved what matters to the matter file: two facts, the deadline worked out from them, and a reminder. Change the contract, then open the file again. This page runs the real Live Witness engine in your browser. Nothing is sent anywhere.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="tabs" id="tabs" aria-label="Contracts"></nav>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="h-contract">
+      <div class="panel-head">
+        <h2 id="h-contract"><span class="step">1</span> Change the contract</h2>
+        <span class="file" id="fname"></span>
+      </div>
+      <div class="presets">
+        <button class="btn" data-preset="amended">Amend the deadline clause</button>
+        <button class="btn" data-preset="unrelated">Amend an unrelated clause</button>
+        <button class="btn quiet" data-preset="signed">Signed version</button>
+      </div>
+      <textarea id="contract" spellcheck="false" aria-label="Contract text"></textarea>
+      <p class="hint">Or edit it yourself: change the notice period, the end date, or delete the clause.</p>
+      <div class="changes" id="changes" hidden></div>
+      <div class="actions">
+        <button class="btn primary" id="reopen"><span class="step inv">2</span> Save and open the file again</button>
+        <span class="saved" id="saved"></span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-file">
+      <div class="panel-head">
+        <h2 id="h-file">The matter file, with Live Witness</h2>
+        <span class="file" id="opened">saved when the contract was read</span>
+      </div>
+      <ol class="entries" id="entries"></ol>
+      <div class="log" id="log" hidden>
+        <h3>What happened when the file was opened</h3>
+        <ul id="logItems"></ul>
+      </div>
+      <div class="plain">
+        <h3>The same note in ordinary memory</h3>
+        <p id="plainNote"></p>
+        <p class="sub">Saved as text. Nothing checks it again, so it reads the same whatever the contract now says.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="about">
+    <h2>What is running here</h2>
+    <p>The page loads <code>engine.js</code>, which is the Live Witness code from <a href="https://github.com/yugesh1111/irys-live-witness/tree/live-witness/packages/blackboard-mcp/src">packages/blackboard-mcp/src</a>, bundled for the browser. The files stand in for the project folder on disk. When the agent saved each fact, it named the value it states and the words in the contract that must still be there. Opening the file re-reads the contract, exactly as <code>bb_get_state</code> does in the MCP server:</p>
+    <ul>
+      <li>If only the value in a clause moved, the fact is revised in place and the deadline rule runs again, in the contract's own date style.</li>
+      <li>Work that rests on a changed answer, like the reminder, is held for review.</li>
+      <li>If the clause is gone, the fact is marked as no longer supported, and everything built on it is held.</li>
+      <li>A change to an unrelated clause disturbs nothing.</li>
+    </ul>
+    <p class="sub">The contracts are made up. Deadlines count calendar days; weekends, holidays and deemed-service clauses still need a lawyer.</p>
+    <p class="links"><a href="https://github.com/yugesh1111/irys-live-witness/tree/live-witness/packages/blackboard-mcp">Code</a> · <a href="https://github.com/dl1683/irys-stateful-swarms/pull/52">Pull request to Stateful Swarms</a> · <a href="https://youtu.be/0P2tJ4NoZ74">Demo video</a> · <a href="https://youtu.be/z7rsY5fJR5Q">Full walkthrough</a></p>
+  </section>
+</main>
+<footer class="wrap foot">Live Witness by Amritha S · MIT licence</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
