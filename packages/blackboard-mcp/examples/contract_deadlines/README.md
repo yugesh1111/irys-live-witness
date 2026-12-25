@@ -30,3 +30,7 @@ supply agreement was also run in real Claude Code, five times: see v1.6 in
 [LIVE_WITNESS.md](../../LIVE_WITNESS.md).
 It counts calendar days and does not know about weekends, holidays or notice clauses that say
 when a letter is taken to be received. A lawyer still has to check those.
+
+The same files were given to Irys, a legal AI, with its document watch turned on. It answered
+every fresh question right, but its earlier notes kept the old deadlines until someone asked.
+See [IRYS_COMPARISON.md](IRYS_COMPARISON.md).
