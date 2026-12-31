@@ -10,7 +10,7 @@
  */
 import { createHash } from "crypto";
 import { readdir } from "fs/promises";
-import { readText } from "./filetext.js";
+import { sources } from "./sources.js";
 import { resolve, relative, isAbsolute, join, basename, dirname } from "path";
 import type { Blackboard, Entry, Signal, Witness, WitnessKind, WitnessState } from "./types.js";
 import { genSignalId, PROJECT_DIR } from "./store.js";
@@ -42,7 +42,7 @@ function stillThere(text: string, line: string): boolean {
 export async function readProjectFile(path: string): Promise<{ path: string; text: string } | { error: string }> {
   const abs = insideProject(path);
   if (!abs) return { error: `${path} is outside the project` };
-  try { return { path: relative(PROJECT_DIR, abs), text: await readText(abs) }; }
+  try { return { path: relative(PROJECT_DIR, abs), text: await sources().read(relative(PROJECT_DIR, abs)) }; }
   catch (e) { return { error: `could not read ${path}: ${(e as Error).message}` }; }
 }
 
@@ -277,8 +277,8 @@ function pointsTo(...texts: string[]): string[] {
 
 // ── Files an entry names ──────────────────────────────────────────────
 
-const FILE_REF = /(?:^|[\s(`'"“])((?:[\w.-]+\/)*(?:\.env(?:\.[\w-]+)?|[\w.-]*[\w-]\.(?:json|ya?ml|toml|ini|env|cfg|conf|md|txt|csv|tsv|xml|html?|js|mjs|cjs|ts|py|rb|go|rs|properties|lock|gradle|docx)))(?=$|[\s)`'"”,.:;])/gim;
-const SKIP_DIRS = new Set(["node_modules", ".git", ".blackboard", ".tmp", "dist", "build", ".venv", "venv", "__pycache__"]);
+const FILE_REF = /(?:^|[\s(`'"“])((?:[\w.-]+\/)*(?:\.env(?:\.[\w-]+)?|[\w.-]*[\w-]\.(?:json|ya?ml|toml|ini|env|cfg|conf|md|txt|csv|tsv|xml|html?|js|mjs|cjs|ts|py|rb|go|rs|properties|lock|gradle|docx|pdf)))(?=$|[\s)`'"”,.:;])/gim;
+const SKIP_DIRS = new Set(["node_modules", ".git", ".blackboard", ".atlas", ".tmp", "dist", "build", ".venv", "venv", "__pycache__"]);
 
 async function projectFiles(limit = 5000): Promise<string[]> {
   const out: string[] = [];
@@ -327,7 +327,7 @@ export async function watchNamedFiles(entry: Entry): Promise<string[]> {
     const pinned: Array<{ target: string; pins: string[]; score: number }> = [];
     for (const f of cands.slice(0, 20)) {
       let text: string;
-      try { text = await readText(join(PROJECT_DIR, f)); } catch { continue; }
+      try { text = await sources().read(f); } catch { continue; }
       if (text.length > 512 * 1024) continue;
       const pins = pinLines(text, statement);
       if (!pins.length) continue;
@@ -373,7 +373,7 @@ export async function watchLiveFiles(bb: Blackboard, entries: Entry[]): Promise<
     files ??= await projectFiles();
     const holding: Array<{ target: string; text: string }> = [];
     for (const f of files.filter(f => [...refs].some(r => f === r || f.endsWith("/" + r))).slice(0, 20)) {
-      try { const text = await readText(join(PROJECT_DIR, f)); if (norm(text).includes(norm(w.expect))) holding.push({ target: f, text }); } catch { /* unreadable: keep the copy */ }
+      try { const text = await sources().read(f); if (norm(text).includes(norm(w.expect))) holding.push({ target: f, text }); } catch { /* unreadable: keep the copy */ }
     }
     if (holding.length !== 1) continue;
     const { target, text } = holding[0];
@@ -499,6 +499,9 @@ function insideProject(target: string): string | null {
   return abs;
 }
 
+/** A target as the source provider names it: relative to the project, with forward slashes. */
+const projectPath = (target: string) => relative(PROJECT_DIR, resolve(PROJECT_DIR, target)).split("\\").join("/");
+
 async function fetchContent(bb: Blackboard, w: Pick<Witness, "kind" | "target">, timeoutMs: number): Promise<CheckResult> {
   if (w.kind === "source") {
     const doc = findDoc(bb, w.target);
@@ -509,7 +512,7 @@ async function fetchContent(bb: Blackboard, w: Pick<Witness, "kind" | "target">,
     const abs = insideProject(w.target);
     if (!abs) return { state: "unreachable", detail: `${w.target} is outside the project` };
     try {
-      return { state: "holds", detail: "", content: await readText(abs) };
+      return { state: "holds", detail: "", content: await sources().read(relative(PROJECT_DIR, abs)) };
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code === "ENOENT") return { state: "broken", detail: `${w.target} no longer exists` };
@@ -551,7 +554,7 @@ export async function checkWitness(bb: Blackboard, w: Witness, timeoutMs = 5000)
     const abs = insideProject(a.target);
     if (!abs) continue;
     let other: string;
-    try { other = norm(await readText(abs)); } catch (e) {
+    try { other = norm(await sources().read(relative(PROJECT_DIR, abs))); } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return { state: "broken", detail: `${a.target}, which this entry names, no longer exists`, content: got.content };
       continue;
     }
@@ -601,6 +604,9 @@ export async function makeWitness(bb: Blackboard, entry: Entry, spec: WitnessSpe
   if (!target) return { error: `${kind} witness needs a target` };
   const at = nowIso();
   const w: Witness = { kind, target, expect, state: "unchecked", attached_at: at, checks: 0 };
+  // Taken before the first reading, so a change that lands in between is reported again, never missed.
+  const mark = kind === "file" ? await sources().mark?.(projectPath(target)) : undefined;
+  if (mark) w.mark = mark;
   const r = await checkWitness(bb, w, timeoutMs);
   if (r.state === "broken") return { error: `witness does not hold now: ${r.detail}. Check the expect text.` };
   if (r.state === "unreachable") return { error: `witness could not be checked: ${r.detail}` };
@@ -774,6 +780,8 @@ export interface VerifyReport {
   /** Facts whose value changed at a source line that is still there: revised in place, with what that recomputed */
   revised: Array<{ entry: string; name: string; from: unknown; to: unknown; detail: string; recomputed: Array<{ entry: string; from: unknown; to: unknown }>; still_hold: string[]; at_risk: string[]; signal?: string }>;
   closed_signals: string[];
+  /** With a source provider: how many facts it vouched for, and how many files' facts were read and compared */
+  sources?: { provider: string; unchanged: number; read: number };
 }
 
 /** The entries an answer would cite, plus everything they rest on. */
@@ -895,7 +903,7 @@ async function followsInputs(bb: Blackboard, e: Entry, content: string): Promise
   for (const a of w.also ?? []) {
     const abs = insideProject(a.target);
     if (!abs) return;
-    try { places.push({ text: norm(await readText(abs)), pins: [...a.pins], set: p => { a.pins = p; } }); } catch { return; }
+    try { places.push({ text: norm(await sources().read(relative(PROJECT_DIR, abs))), pins: [...a.pins], set: p => { a.pins = p; } }); } catch { return; }
   }
   const followed = new Set<string>();
   const plans: Array<() => void> = [];
@@ -915,6 +923,32 @@ async function followsInputs(bb: Blackboard, e: Entry, content: string): Promise
   if (!lostAny) return;
   for (const run of plans) run();
   return [...followed];
+}
+
+/**
+ * Ask the source provider which witnessed files changed since each fact was last checked. Facts whose files
+ * did not change need no reading. The rest are read and compared, including every fact the provider can't
+ * speak for, and the mark kept for each is always from before its file is read.
+ */
+async function askProvider(due: Entry[]): Promise<{ unchanged: Entry[]; marks: Map<string, string | undefined> }> {
+  const unchanged: Entry[] = [], marks = new Map<string, string | undefined>();
+  const provider = sources();
+  if (!provider.changesSince) return { unchanged, marks };
+  const files = (e: Entry) => [e.witness!.target, ...(e.witness!.also ?? []).map(a => a.target)].map(projectPath);
+  const groups = new Map<string, Entry[]>();
+  for (const e of due.filter(e => e.witness!.kind === "file")) groups.set(e.witness!.mark ?? "", [...(groups.get(e.witness!.mark ?? "") ?? []), e]);
+  for (const [mark, group] of groups) {
+    if (!mark) {
+      for (const e of group) marks.set(e.id, await provider.mark?.(projectPath(e.witness!.target)));
+      continue;
+    }
+    const r = await provider.changesSince(mark, [...new Set(group.flatMap(files))]);
+    for (const e of group) {
+      marks.set(e.id, r.changed ? r.mark : await provider.mark?.(projectPath(e.witness!.target)));
+      if (r.changed && e.witness!.state === "holds" && e.status !== "stale" && !files(e).some(f => r.changed!.has(f))) unchanged.push(e);
+    }
+  }
+  return { unchanged, marks };
 }
 
 export async function verify(bb: Blackboard, opts: VerifyOptions = {}): Promise<VerifyReport> {
@@ -951,9 +985,13 @@ export async function verify(bb: Blackboard, opts: VerifyOptions = {}): Promise<
   };
 
   const results = new Map<string, CheckResult>();
+  const { unchanged, marks } = await askProvider(due);
+  for (const e of unchanged) results.set(e.id, { state: "holds", detail: `${sources().name} reports no change to ${e.witness!.target} since the last check` });
+  const read = due.filter(e => !results.has(e.id));
+  if (sources().changesSince) report.sources = { provider: sources().name, unchanged: unchanged.length, read: read.length };
   const limit = Math.max(1, opts.concurrency ?? 8);
-  for (let i = 0; i < due.length; i += limit) {
-    const batch = due.slice(i, i + limit);
+  for (let i = 0; i < read.length; i += limit) {
+    const batch = read.slice(i, i + limit);
     const rs = await Promise.all(batch.map(e => checkWitness(bb, e.witness!, timeoutMs)));
     batch.forEach((e, k) => results.set(e.id, rs[k]));
   }
@@ -967,6 +1005,7 @@ export async function verify(bb: Blackboard, opts: VerifyOptions = {}): Promise<
     if (w.kind === "url" && r.state !== "unreachable") pageCheckedAt.set(w.target, Date.parse(at));
     w.checks++;
     w.last_checked_at = at;
+    if (r.state !== "unreachable" && marks.has(e.id)) w.mark = marks.get(e.id);
     if (r.state === "holds") {
       w.state = "holds";
       w.detail = r.detail;

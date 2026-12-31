@@ -14,6 +14,7 @@
     "prepublishOnly": "npm run build && npm test",
     "start": "node dist/index.js",
     "test": "node test/test_workflow.mjs && node test/test_live_witness.mjs",
+    "test:atlas": "node test/test_atlas.mjs",
     "dev": "tsc --watch",
     "demo:build": "node web/build.mjs",
     "demo:check": "node web/build.mjs && node web/check.mjs"

@@ -1,7 +1,8 @@
 // Four made-up contracts, as Word files. A deadline is worked out from each one, the file is replaced,
 // and a new session reads the blackboard. Nothing tells it that anything changed.
 //   npm run build && node examples/contract_deadlines/run.mjs
-import {spawn} from "child_process"; import {join,dirname} from "path"; import {fileURLToPath} from "url"; import {tmpdir} from "os";
+//   BLACKBOARD_SOURCES=atlas node examples/contract_deadlines/run.mjs      the same, with Latent Atlas reporting the changes
+import {spawn,spawnSync} from "child_process"; import {join,dirname} from "path"; import {fileURLToPath} from "url"; import {tmpdir} from "os";
 import {mkdirSync,mkdtempSync,copyFileSync,rmSync} from "fs";
 const T=dirname(fileURLToPath(import.meta.url)),PKG=join(T,"../.."),P=mkdtempSync(join(tmpdir(),"deadlines-"));
 const start=()=>{const proc=spawn(process.execPath,[join(PKG,"dist/index.js")],{stdio:["pipe","pipe","inherit"],env:{...process.env,BLACKBOARD_MCP_OUTPUT:"json",CLAUDE_PROJECT_DIR:P}});
@@ -42,5 +43,6 @@ for(const c of cases){
  const x=await run(c,p=>copyFileSync(join(T,c.k,"amended",c.file),p),"deadline clause");x.ok=x.before.includes(c.want[0])&&x.after?.includes(c.want[1])&&x.reminder_status==="at_risk";out.push(x);
  const y=await run(c,p=>copyFileSync(join(T,c.k,"unrelated",c.file),p),"unrelated clause");y.ok=y.after===y.before&&y.deadline_status==="active"&&y.reminder_status==="active";out.push(y);}
 for(const o of out)console.log(o.ok?"OK  ":"FAIL",o.case,o.test,"|",o.before,"->",o.after,"| reminder:",o.reminder_status,o.ok?"":JSON.stringify(o.facts));
+if(process.env.BLACKBOARD_SOURCES==="atlas")spawnSync(process.env.BLACKBOARD_ATLAS_COMMAND||"atlas",["stop",P]);
 rmSync(P,{recursive:true,force:true});
 process.exit(out.every(o=>o.ok)?0:1);

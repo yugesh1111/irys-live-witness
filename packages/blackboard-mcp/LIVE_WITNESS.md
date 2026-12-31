@@ -228,6 +228,32 @@ then ask a new session. All five gave the new deadline, 1 April, and said the 17
 wrong. An earlier round of three, before the fixes above, got two right. The larger held-out
 evaluation was run on v1.2 and has not been repeated on v1.6.
 
+## v1.7: on Latent Atlas
+
+We first offered Live Witness to Stateful Swarms as a pull request. The maintainers closed it for
+a design reason: watching sources and reading them belongs to their sister project, Latent Atlas, and
+Stateful Swarms should use it through a pluggable provider. We agree with that line, and v1.7 draws it.
+
+- **One interface.** `src/sources.ts` has three calls: `read` a file, take a `mark` in the provider's
+  history, and ask for the `changesSince` a mark. Everything above it, from facts to receipts,
+  no longer knows where text comes from.
+- **Two providers.** `disk` is the default and needs nothing installed. `atlas` is an MCP client of
+  Latent Atlas, using its public tools only.
+- **Silence is not evidence.** A fact is passed without reading only if Atlas has a complete history
+  since that fact's last check and is known to index every file the fact rests on. Otherwise the file is
+  read and compared. The mark is always taken before the reading, so a change in between is reported
+  again, never lost.
+- **PDFs.** Atlas serves PDF text by page. Lines broken in the middle of a sentence are joined, so
+  "at least / 60 days before the end of the Term" is one line that can be followed.
+
+Tested against Atlas at commit 39ad6d2 (`research-review`, 30 Dec 2026), on macOS: the 14 checks in
+`test/test_atlas.mjs`, and all eight cases in `examples/contract_deadlines`, with the same results as on disk.
+
+The supply agreement was run again in real Claude Code (Sonnet) on Atlas, five times, two sessions each,
+with the prompts used for v1.6. All five new sessions gave the new deadline, 1 April 2027, and said the
+17 April reminder was wrong. The full replies are in `examples/contract_deadlines/claude_code_atlas`.
+One contract and one model: it shows the join works, not how often agents record facts well.
+
 ## Tools
 
 | Tool | What it does |

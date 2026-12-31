@@ -31,6 +31,10 @@ supply agreement was also run in real Claude Code, five times: see v1.6 in
 It counts calendar days and does not know about weekends, holidays or notice clauses that say
 when a letter is taken to be received. A lawyer still has to check those.
 
+With [Latent Atlas](https://github.com/dl1683/Latent-Space-Reasoning) reporting the changes and serving the
+Word text, the results are the same: `BLACKBOARD_SOURCES=atlas node examples/contract_deadlines/run.mjs`.
+Five Claude Code runs on Atlas are in [claude_code_atlas](claude_code_atlas).
+
 The same files were given to Irys, a legal AI, with its document watch turned on. It answered
 every fresh question right, but its earlier notes kept the old deadlines until someone asked.
 See [IRYS_COMPARISON.md](IRYS_COMPARISON.md).

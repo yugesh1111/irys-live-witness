@@ -29,6 +29,15 @@ When a fact breaks outright (the line is gone, not just the value), `bb_export` 
 
 ![Blast radius: one config change, four conclusions now at risk](docs/blast-radius.jpg)
 
+**It runs on Latent Atlas.** Noticing that a file changed and reading it are [Latent Atlas](https://github.com/dl1683/Latent-Space-Reasoning)'s job; Live Witness starts where that ends. Set `BLACKBOARD_SOURCES=atlas` and the two divide the work:
+
+| | Latent Atlas | Live Witness |
+|---|---|---|
+| Knows | which files changed, and their exact text | which facts, deadlines and advice rest on them |
+| Says | "paragraph 10 of the supply agreement changed" | "the last day to give notice is now 1 April, not 1 May, and the reminder for 17 April is wrong" |
+
+Facts whose files Atlas reports unchanged are not read again. Word and PDF text comes from `atlas_open`, so PDFs can be witnessed too. See [Running on Latent Atlas](#running-on-latent-atlas).
+
 **Does it work with real agents?** We tested it on Sonnet agents across three rounds. In round 3, a separate agent wrote 12 scenarios blind, after the code was frozen. Each run:
 
 1. One agent builds memory from a small project of files and web pages.
@@ -52,7 +61,7 @@ Both misses were facts from web pages. Each time, the agent witnessed a local no
 - Videos: [a contract deadline that moves](https://youtu.be/0P2tJ4NoZ74) (2.5 minutes, start here), [a shop's config that changes](https://youtu.be/6o8AY8h6Hyo) (3 minutes), and a [6-minute walkthrough](https://youtu.be/z7rsY5fJR5Q) of how it works and how it was tested.
 - Design: [LIVE_WITNESS.md](LIVE_WITNESS.md)
 - Method, all three rounds and raw answers: [eval/silent_drift](https://github.com/yugesh1111/irys-live-witness/tree/live-witness/packages/blackboard-mcp/eval/silent_drift)
-- Tests: `npm test` runs 194 checks: the original 50, plus 144 for Live Witness.
+- Tests: `npm test` runs 194 checks: the original 50, plus 144 for Live Witness. `npm run test:atlas` runs 14 more against a real Latent Atlas.
 - Legal memo demo: `npm run build`, then `node examples/legal_memo_demo.mjs build /tmp/memo` writes `/tmp/memo/memo.html` and an answer receipt. `node examples/legal_memo_demo.mjs amend /tmp/memo` changes the rule; open the memo again and switch between "As written" and "Now".
 - Real Claude Code run: [examples/claude_code_shop](https://github.com/yugesh1111/irys-live-witness/tree/live-witness/packages/blackboard-mcp/examples/claude_code_shop) has the two-session shop demo, as raw terminal recordings plus five repeat runs per server.
 - Blast-radius demo: `node examples/blast_radius_demo.mjs "$PWD/dist/index.js" /tmp/blast.html`, then open `/tmp/blast.html`.
@@ -104,6 +113,42 @@ git clone https://github.com/dl1683/irys-stateful-swarms
 cd irys-stateful-swarms/packages/blackboard-mcp
 npm install && npm run build
 node dist/index.js
+```
+
+### Running on Latent Atlas
+
+[Latent Atlas](https://github.com/dl1683/Latent-Space-Reasoning) indexes the project folder on your computer and reports what changed in it. Install it as its [setup guide](https://github.com/dl1683/Latent-Space-Reasoning/blob/research-review/docs/MCP_SETUP.md) says, then add two settings to the blackboard server:
+
+```json
+{
+  "mcpServers": {
+    "blackboard": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/path/to/packages/blackboard-mcp/dist/index.js"],
+      "env": {
+        "BLACKBOARD_SOURCES": "atlas",
+        "BLACKBOARD_ATLAS_COMMAND": "/path/to/.venv/bin/atlas"
+      }
+    }
+  }
+}
+```
+
+The join is one small interface, [`src/sources.ts`](src/sources.ts), and one provider, [`src/atlas.ts`](src/atlas.ts), which uses only Atlas's public tools: `atlas_changes`, `atlas_map` and `atlas_open`. How it behaves:
+
+- Each fact remembers the Atlas cursor of its last check. The next check asks what changed since then, and reads only those files.
+- "Atlas can't tell" is never taken as "nothing changed". If its history is gone, or it doesn't index a file (`.env`, for example), the file is read and compared.
+- If Atlas isn't running, plain text files are still read and compared. Facts from Word and PDF files are reported as unchecked, not as holding.
+- Atlas compares size and time of change, so an edit that alters neither is only seen at its periodic re-read.
+- Web pages are still checked by Live Witness itself. Excel files are not supported yet.
+
+Without the setting, Live Witness reads project files itself and needs nothing installed.
+
+```bash
+npm run build
+BLACKBOARD_ATLAS_COMMAND=/path/to/.venv/bin/atlas npm run test:atlas
+BLACKBOARD_SOURCES=atlas BLACKBOARD_ATLAS_COMMAND=/path/to/.venv/bin/atlas node examples/contract_deadlines/run.mjs
 ```
 
 ## Contents

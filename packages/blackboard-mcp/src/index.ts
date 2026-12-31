@@ -20,6 +20,8 @@ import { renderMermaidDiagram } from "./render/mermaid.js";
 import { renderBlackboardExportHtml } from "./render/html.js";
 import { verify, impact, reaffirm, makeWitness, readProjectFile, watchNamedFiles, watchLiveFiles, linkTypedNumbers, sha256, type WitnessSpec, type VerifyReport } from "./witness.js";
 import { attachValue } from "./reactive.js";
+import { useSources } from "./sources.js";
+import { atlasSources } from "./atlas.js";
 import { renderMemoHtml } from "./render/memo.js";
 import { issueReceipt, loadReceipt, listReceipts, compareReceipt, receiptPath } from "./receipt.js";
 import { renderVerify, renderImpact, renderReaffirm, renderWitnessAttach, liveWitnessNotes } from "./render/witness_fmt.js";
@@ -947,6 +949,11 @@ server.tool(
 );
 
 async function main() {
+  if (process.env.BLACKBOARD_SOURCES === "atlas") {
+    const atlas = atlasSources();
+    useSources(atlas);
+    server.server.onclose = () => { void atlas.close(); };
+  }
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

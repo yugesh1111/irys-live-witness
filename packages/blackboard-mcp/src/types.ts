@@ -22,6 +22,8 @@ export interface Witness {
   state: WitnessState;
   attached_at: string;
   last_checked_at?: string;
+  /** Where the source provider's change history stood at the last check (an Atlas gen_cursor) */
+  mark?: string;
   checks: number;
   /** Human-readable note from the last check, e.g. why it broke */
   detail?: string;
